@@ -1,0 +1,40 @@
+{
+  "name": "wlsb-lso-mock",
+  "version": "1.0.0",
+  "description": "LSO Mock - Simulated provider of football events and dividends for WLSB with Grok LLM integration",
+  "main": "dist/app.js",
+  "scripts": {
+    "start": "node dist/app.js",
+    "dev": "ts-node app.ts",
+    "build": "tsc",
+    "test": "jest"
+  },
+  "keywords": [
+    "lso",
+    "mock",
+    "wlsb",
+    "events",
+    "dividends",
+    "grok",
+    "llm"
+  ],
+  "author": "WLSB Team",
+  "license": "MIT",
+  "dependencies": {
+    "amqplib": "^0.10.3",
+    "dotenv": "^16.0.3",
+    "express": "^5.0.1",
+    "node-cron": "^3.0.3"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.8",
+    "@types/express": "^5.0.0",
+    "@types/jest": "^29.5.0",
+    "@types/node": "^20.0.0",
+    "@types/node-cron": "^3.0.11",
+    "jest": "^29.5.0",
+    "ts-jest": "^29.1.0",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.0.0"
+  }
+}

@@ -1,0 +1,317 @@
+services:
+  # Infrastructure Services
+  redis:
+    image: redis:latest
+    container_name: wlsb-redis
+    command: redis-server
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - wlsb-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: wlsb-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - rabbitmq_log:/var/log/rabbitmq
+    networks:
+      - wlsb-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-db:
+    image: mysql:8.0
+    container_name: wlsb-mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./src/core/infrastructure/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - wlsb-network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h localhost -u root -p$MYSQL_ROOT_PASSWORD",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  # Business Services
+
+  identity-provider:
+    build:
+      context: ./src/identity-provider
+      dockerfile: Dockerfile
+    container_name: wlsb-identity-provider
+    expose:
+      - "3001"
+    environment:
+      # Server
+      - PORT=${IDENTITY_PROVIDER_PORT}
+      - NODE_ENV=${NODE_ENV}
+      # Database
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      # JWT
+      - JWT_SECRET=${IDP_JWT_SECRET}
+      - ACCESS_TOKEN_EXPIRY=${ACCESS_TOKEN_EXPIRY}
+      - REFRESH_TOKEN_EXPIRY=${REFRESH_TOKEN_EXPIRY}
+      # OAuth Client Config
+      - OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID}
+      - OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET}
+      - ALLOWED_REDIRECT_URIS=${ALLOWED_REDIRECT_URIS}
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - wlsb-network
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:3001/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  gateway:
+    build:
+      context: ./src/gateway
+      dockerfile: Dockerfile
+    container_name: wlsb-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      # Gateway Configuration
+      - PORT=${GATEWAY_PORT}
+      - NODE_ENV=${NODE_ENV}
+      # Internal Service URLs
+      - WEB_SERVICE_URL=${WEB_SERVICE_URL}
+      - CORE_SERVICE_URL=${CORE_SERVICE_URL}
+      - IDP_SERVICE_URL=${IDP_SERVICE_URL}
+      # Security - JWT secrets for token validation
+      - IDP_JWT_SECRET=${IDP_JWT_SECRET}
+      - CORE_JWT_SECRET=${CORE_JWT_SECRET}
+      # Rate Limiting
+      - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS}
+      - RATE_LIMIT_MAX_REQUESTS=${RATE_LIMIT_MAX_REQUESTS}
+      # CORS
+      - CORS_ORIGIN=${CORS_ORIGIN}
+      # Logging
+      - LOG_LEVEL=${LOG_LEVEL}
+      - PROXY_SERVICE_TOKEN=${PROXY_SERVICE_TOKEN}
+    depends_on:
+      web:
+        condition: service_started
+      core:
+        condition: service_healthy
+      identity-provider:
+        condition: service_healthy
+    networks:
+      - wlsb-network
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:8080/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  web:
+    build:
+      context: ./src/web
+      dockerfile: Dockerfile
+    container_name: wlsb-web
+    expose:
+      - "3000"
+    environment:
+      # MySQL
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      # RabbitMQ (bet queue)
+      - RABBITMQ_URL=${RABBITMQ_URL}
+      - RABBITMQ_BET_EXCHANGE=${RABBITMQ_BET_EXCHANGE}
+      - RABBITMQ_BET_QUEUE=${RABBITMQ_BET_QUEUE}
+      - RABBITMQ_BET_ROUTING_KEY=${RABBITMQ_BET_ROUTING_KEY}
+      - SERVICE_TOKEN=${SERVICE_TOKEN}
+      - RABBITMQ_MESSAGE_SECRET=${RABBITMQ_MESSAGE_SECRET}
+      # Core API
+      - CORE_API_URL=${CORE_API_URL}
+      # Redis (para cache/sesiones si aplica)
+      - REDIS_URL=${REDIS_URL}
+      # Auth / JWT - Must match Identity Provider secret to verify tokens
+      - IDP_JWT_SECRET=${IDP_JWT_SECRET}
+      # Local Identity Provider (REQ1 & ADR 05)
+      - IDP_BASE_URL=${IDP_BASE_URL}
+      - IDP_INTERNAL_URL=${IDP_INTERNAL_URL}
+      - OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID}
+      - OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET}
+      - OAUTH_REDIRECT_URI=${OAUTH_REDIRECT_URI}
+      # Stripe Configuration (for deposits)
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY}
+      # Server
+      - PORT=${WEB_PORT}
+      - NODE_ENV=${NODE_ENV}
+    depends_on:
+      core:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mysql-db:
+        condition: service_healthy
+      identity-provider:
+        condition: service_healthy
+    networks:
+      - wlsb-network
+    restart: unless-stopped
+
+  core:
+    build:
+      context: ./src/core
+      dockerfile: Dockerfile
+    container_name: wlsb-core
+    expose:
+      - "3000"
+    environment:
+      # MySQL (Core es dueño del modelo de datos)
+      - MYSQL_HOST=${MYSQL_HOST}
+      - MYSQL_PORT=${MYSQL_PORT}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      # Redis
+      - REDIS_URL=${REDIS_URL}
+      # RabbitMQ (LSO → Core y Core → Notification)
+      - RABBITMQ_URL=${RABBITMQ_URL}
+      - RABBITMQ_LSO_EXCHANGE=${RABBITMQ_LSO_EXCHANGE}
+      - RABBITMQ_LSO_QUEUE=${RABBITMQ_LSO_QUEUE}
+      - RABBITMQ_LSO_ROUTING_KEY=${RABBITMQ_LSO_ROUTING_KEY}
+      - RABBITMQ_REPORTS_EXCHANGE=${RABBITMQ_REPORTS_EXCHANGE}
+      - RABBITMQ_BET_COMMANDS_EXCHANGE=${RABBITMQ_BET_EXCHANGE}
+      - RABBITMQ_BET_COMMANDS_QUEUE=${RABBITMQ_BET_QUEUE}
+      - RABBITMQ_BET_COMMANDS_ROUTING_KEY=${RABBITMQ_BET_ROUTING_KEY}
+      - SERVICE_TOKEN=${SERVICE_TOKEN}
+      - RABBITMQ_MESSAGE_SECRET=${RABBITMQ_MESSAGE_SECRET}
+      - LSO_CORE_SIGNATURE_SECRET=${LSO_CORE_SIGNATURE_SECRET}
+      # JWT for Core internal authentication (REQ6)
+      - JWT_SECRET=${CORE_JWT_SECRET}
+      - JWT_REFRESH_SECRET=${CORE_JWT_REFRESH_SECRET}
+      # Server
+      - PORT=${CORE_PORT}
+      - NODE_ENV=${NODE_ENV}
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - wlsb-network
+    restart: unless-stopped
+
+  lso-mock:
+    build:
+      context: ./src/lso-mock
+      dockerfile: Dockerfile
+    container_name: wlsb-lso-mock
+    ports:
+      - "3005:3005"
+    environment:
+      # RabbitMQ
+      - RABBITMQ_URL=${RABBITMQ_URL}
+      - RABBITMQ_LSO_EXCHANGE=${RABBITMQ_LSO_EXCHANGE}
+      - RABBITMQ_LSO_ROUTING_KEY=${RABBITMQ_LSO_ROUTING_KEY}
+      # Event Generation Settings
+      - GROK_API_KEY=${GROK_API_KEY}
+      - GROK_API_URL=${GROK_API_URL}
+      - GROK_MODEL=${GROK_MODEL}
+      - EVENTS_PER_WEEK=${EVENTS_PER_WEEK}
+      - ENABLE_LLM_GENERATION=${ENABLE_LLM_GENERATION}
+      - USE_FALLBACK_DATA=${USE_FALLBACK_DATA}
+      # Simulation Configuration
+      - HOME_GOAL_PROB=${HOME_GOAL_PROB}
+      - AWAY_GOAL_PROB=${AWAY_GOAL_PROB}
+      - NO_GOAL_PROB=${NO_GOAL_PROB}
+      - LSO_CORE_SIGNATURE_SECRET=${LSO_CORE_SIGNATURE_SECRET}
+      # Application Settings
+      - PUBLISH_INTERVAL_MS=${PUBLISH_INTERVAL_MS}
+      - LSO_PORT=3005
+      - NODE_ENV=${NODE_ENV}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - wlsb-network
+    restart: unless-stopped
+
+  notification:
+    build:
+      context: ./src/notification
+      dockerfile: Dockerfile
+    container_name: wlsb-notification
+    environment:
+      - RABBITMQ_URL=${RABBITMQ_URL}
+      - RABBITMQ_REPORTS_EXCHANGE=${RABBITMQ_REPORTS_EXCHANGE}
+      - RABBITMQ_REPORTS_QUEUE=${RABBITMQ_REPORTS_QUEUE}
+      - NODE_ENV=${NODE_ENV}
+      - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN}
+      - SLACK_CHANNEL_ID=${SLACK_CHANNEL_ID}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - wlsb-network
+    restart: unless-stopped
+
+networks:
+  wlsb-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+  rabbitmq_data:
+  rabbitmq_log:
+  mysql-data:

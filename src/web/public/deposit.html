@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WLSB - Depositar Fondos con Stripe</title>
+  <script src="https://js.stripe.com/v3/"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 500px;
+      margin: 50px auto;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #333;
+      font-weight: bold;
+    }
+    input[type="email"],
+    input[type="number"],
+    input[type="text"] {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    #card-element {
+      border: 1px solid #ddd;
+      padding: 12px;
+      border-radius: 4px;
+      background: white;
+    }
+    .card-errors {
+      color: #dc3545;
+      font-size: 13px;
+      margin-top: 8px;
+      min-height: 20px;
+    }
+    button {
+      background-color: #635BFF;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 4px;
+      font-size: 16px;
+      cursor: pointer;
+      width: 100%;
+      font-weight: bold;
+    }
+    button:hover {
+      background-color: #4F46E5;
+    }
+    button:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 4px;
+      display: none;
+    }
+    .result.success {
+      background-color: #d4edda;
+      border: 1px solid #c3e6cb;
+      color: #155724;
+      display: block;
+    }
+    .result.error {
+      background-color: #f8d7da;
+      border: 1px solid #f5c6cb;
+      color: #721c24;
+      display: block;
+    }
+    .result-title {
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .token-display {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 12px;
+      word-break: break-all;
+      margin-top: 10px;
+    }
+    .info-box {
+      background-color: #e7f3ff;
+      border-left: 4px solid #2196F3;
+      padding: 12px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .test-cards {
+      background-color: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 12px;
+      margin-top: 20px;
+      font-size: 12px;
+    }
+    .test-cards h4 {
+      margin: 0 0 8px 0;
+      color: #856404;
+    }
+    .test-cards ul {
+      margin: 8px 0;
+      padding-left: 20px;
+    }
+    .test-cards li {
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Depositar Fondos</h1>
+    <p class="subtitle">Plataforma WLSB - Integración con Stripe</p>
+
+    <div class="info-box">
+      Los datos de tu tarjeta se envían directamente a Stripe, nunca pasan por nuestro servidor.
+    </div>
+
+    <form id="deposit-form">
+      <div class="form-group">
+        <label for="email">Email del usuario</label>
+        <input type="email" id="email" required placeholder="usuario@example.com" />
+      </div>
+
+
+      <div class="form-group">
+        <label for="card-element">Información de la tarjeta</label>
+        <div id="card-element"></div>
+        <div id="card-errors" class="card-errors"></div>
+      </div>
+
+      <button type="submit" id="submit-button">Crear Token y Mostrar</button>
+    </form>
+
+    <div id="result" class="result"></div>
+
+    <div class="test-cards">
+      <h4>Tarjetas de prueba de Stripe</h4>
+      <ul>
+        <li><strong>4242 4242 4242 4242</strong> - Visa exitosa</li>
+        <li><strong>4000 0000 0000 0002</strong> - Tarjeta rechazada</li>
+        <li><strong>4000 0000 0000 9995</strong> - Fondos insuficientes</li>
+        <li>Vencimiento: cualquier fecha futura (ej: 12/25)</li>
+        <li>CVC: cualquier 3 dígitos (ej: 123)</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    // ========================================
+    // CONFIGURACIÓN DE STRIPE
+    // ========================================
+    
+    // IMPORTANTE: Reemplazar con tu Publishable Key de Stripe
+    // Obtenerla desde: https://dashboard.stripe.com/test/apikeys
+    const STRIPE_PUBLISHABLE_KEY = 'pk_test_51STWiQQ9YJh5K6jwuQUApteTShFoL24mfqnO6XCVeSFyN9JJvGUCHIHHyjDecZBENUIg7QSlHDAVvLJ55PvVyfo200qkLBCfQ0'; // ⚠️ Actualizado con tu clave
+    
+    // Inicializa Stripe con la publishable key
+    const stripe = Stripe(STRIPE_PUBLISHABLE_KEY);
+    
+    // Crea una instancia de Elements
+    const elements = stripe.elements();
+    
+    // Crea el elemento de tarjeta con estilos personalizados
+    const cardElement = elements.create('card', {
+      style: {
+        base: {
+          fontSize: '16px',
+          color: '#32325d',
+          fontFamily: '"Helvetica Neue", Helvetica, sans-serif',
+          '::placeholder': {
+            color: '#aab7c4',
+          },
+        },
+        invalid: {
+          color: '#fa755a',
+          iconColor: '#fa755a',
+        },
+      },
+    });
+    
+    // Monta el elemento de tarjeta en el DOM
+    cardElement.mount('#card-element');
+
+    // ========================================
+    // MANEJO DE ERRORES EN TIEMPO REAL
+    // ========================================
+    
+    cardElement.on('change', function(event) {
+      const displayError = document.getElementById('card-errors');
+      if (event.error) {
+        displayError.textContent = event.error.message;
+      } else {
+        displayError.textContent = '';
+      }
+    });
+
+    // ========================================
+    // SUBMIT DEL FORMULARIO
+    // ========================================
+    
+    const form = document.getElementById('deposit-form');
+    const submitButton = document.getElementById('submit-button');
+    const resultDiv = document.getElementById('result');
+
+    form.addEventListener('submit', async function(event) {
+      event.preventDefault();
+
+      // Deshabilita el botón para evitar múltiples envíos
+      submitButton.disabled = true;
+      submitButton.textContent = 'Procesando...';
+      resultDiv.style.display = 'none';
+      resultDiv.className = 'result';
+
+      try {
+        // Obtiene los valores del formulario
+        const email = document.getElementById('email').value;
+
+        // ========================================
+        // PASO 1: Crear Token en Stripe
+        // ========================================
+        // IMPORTANTE: Los datos de la tarjeta NUNCA se envían a nuestro servidor
+        // Stripe.js los tokeniza directamente desde el navegador
+        
+        const { token, error } = await stripe.createToken(cardElement, {
+          name: email, // Opcional: nombre del titular
+        });
+
+        if (error) {
+          // Error al crear el token (ej: tarjeta inválida)
+          showResult('error', 'Error al procesar la tarjeta', error.message);
+          return;
+        }
+
+        // ========================================
+        // PASO 2: Mostrar el Token generado
+        // ========================================
+        
+        console.log('Token de Stripe generado:', token.id);
+        
+        showResult(
+          'success',
+          'Token creado exitosamente',
+          `
+            <p><strong>Token ID:</strong> ${token.id}</p>
+            <p><strong>Email:</strong> ${email}</p>
+            <div class="token-display">${token.id}</div>
+          `
+        );
+
+        // Limpia el formulario
+        form.reset();
+        cardElement.clear();
+
+      } catch (err) {
+        console.error('Error inesperado:', err);
+        showResult('error', 'Error inesperado', err.message);
+      } finally {
+        // Rehabilita el botón
+        submitButton.disabled = false;
+        submitButton.textContent = 'Crear Token y Mostrar';
+      }
+    });
+
+    // ========================================
+    // FUNCIÓN AUXILIAR PARA MOSTRAR RESULTADOS
+    // ========================================
+    
+    function showResult(type, title, message) {
+      resultDiv.className = `result ${type}`;
+      resultDiv.innerHTML = `
+        <div class="result-title">${title}</div>
+        <div>${message}</div>
+      `;
+      resultDiv.style.display = 'block';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,1084 @@
+{
+	"info": {
+		"_postman_id": "6e832a7b-a27e-4aad-b14f-56f8bc69735c",
+		"name": "WLSB API Collection",
+		"description": "Complete API collection for WLSB platform.\n\n**Architecture**: All requests go through the Gateway (port 8080) as the single entry point (exept for mocking events)\n\n**Authentication Flow**: Use OAuth flow for production access to all features.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "35977165",
+		"_collection_link": "https://arquitectura-de-software-2972.postman.co/workspace/Arquitectura-de-Software~330cd1c9-ecb4-44c0-9186-89d0c4ab5514/collection/35977165-6e832a7b-a27e-4aad-b14f-56f8bc69735c?action=share&source=collection_link&creator=35977165"
+	},
+	"item": [
+		{
+			"name": "Core Auth (Internal Staff)",
+			"item": [
+				{
+					"name": "Login as Admin",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.environment.set('core_auth_token', jsonData.data.accessToken);",
+									"    pm.environment.set('core_refresh_token', jsonData.data.refreshToken);",
+									"    pm.environment.set('core_user_id', jsonData.data.user.id);",
+									"    pm.environment.set('core_user_role', jsonData.data.user.role);",
+									"    console.log('✅ Admin logged in - role: ' + jsonData.data.user.role);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "x-service-token",
+								"value": "{{SERVICE_TOKEN}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"admin@wlsb.com\",\n  \"password\": \"test123\"\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/auth/login",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						},
+						"description": "Login as admin user (role: admin) - Full access to all Core endpoints"
+					},
+					"response": []
+				},
+				{
+					"name": "Login as Fiscal",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.environment.set('core_auth_token', jsonData.data.accessToken);",
+									"    pm.environment.set('core_refresh_token', jsonData.data.refreshToken);",
+									"    pm.environment.set('core_user_id', jsonData.data.user.id);",
+									"    pm.environment.set('core_user_role', jsonData.data.user.role);",
+									"    console.log('✅ Fiscal logged in - role: ' + jsonData.data.user.role);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"fiscal@wlsb.com\",\n  \"password\": \"test123\"\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/auth/login",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						},
+						"description": "Login as fiscal user (role: fiscal) - Can view financial reports"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Profile",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{core_url}}/auth/profile",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"auth",
+								"profile"
+							]
+						},
+						"description": "Get current Core user profile (requires valid JWT token)"
+					},
+					"response": []
+				},
+				{
+					"name": "Refresh Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.environment.set('core_auth_token', jsonData.data.accessToken);",
+									"    console.log('✅ Core token refreshed');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"refreshToken\": \"{{core_refresh_token}}\"\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/auth/refresh",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"auth",
+								"refresh"
+							]
+						},
+						"description": "Refresh Core access token using refresh token"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.environment.set('access_token', jsonData.accessToken);",
+									"    pm.environment.set('refresh_token', jsonData.refreshToken);",
+									"    console.log('✅ Tokens saved to environment');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"client_id\": \"{{client_id}}\",\n  \"client_secret\": \"{{client_secret}}\"\n}"
+						},
+						"url": {
+							"raw": "{{idp_url}}/auth/login",
+							"host": [
+								"{{idp_url}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						},
+						"description": "Single-request login that returns access and refresh tokens directly. Replaces the previous 3-step OAuth flow."
+					},
+					"response": []
+				},
+				{
+					"name": "Register User",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"fullName\": \"Test User\"\n}"
+						},
+						"url": {
+							"raw": "{{idp_url}}/auth/register",
+							"host": [
+								"{{idp_url}}"
+							],
+							"path": [
+								"auth",
+								"register"
+							]
+						},
+						"description": "Register a new user account"
+					},
+					"response": []
+				},
+				{
+					"name": "Get User Info",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{idp_url}}/userinfo",
+							"host": [
+								"{{idp_url}}"
+							],
+							"path": [
+								"userinfo"
+							]
+						},
+						"description": "Get user profile information using access token"
+					},
+					"response": []
+				},
+				{
+					"name": "Refresh Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.environment.set('access_token', jsonData.accessToken);",
+									"    pm.environment.set('refresh_token', jsonData.refreshToken);",
+									"    console.log('✅ Tokens refreshed');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"grant_type\": \"refresh_token\",\n  \"client_id\": \"{{client_id}}\",\n  \"client_secret\": \"{{client_secret}}\",\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+						},
+						"url": {
+							"raw": "{{idp_url}}/token",
+							"host": [
+								"{{idp_url}}"
+							],
+							"path": [
+								"token"
+							]
+						},
+						"description": "Refresh access token using refresh token"
+					},
+					"response": []
+				},
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{idp_url}}/health",
+							"host": [
+								"{{idp_url}}"
+							],
+							"path": [
+								"health"
+							]
+						},
+						"description": "Check Identity Provider health status"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Balance",
+			"item": [
+				{
+					"name": "Get Balance",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{web_url}}/balance",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"balance"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Events",
+			"item": [
+				{
+					"name": "List Upcoming Events",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    let firstEventId = null;",
+									"    if (jsonData.success && Array.isArray(jsonData.data) && jsonData.data.length > 0) {",
+									"        firstEventId = jsonData.data[0].id;",
+									"    }",
+									"    if (firstEventId) {",
+									"        pm.environment.set('event_id', firstEventId);",
+									"        console.log('✅ Event ID saved to environment:', firstEventId);",
+									"    } else {",
+									"        console.warn('⚠️ No events found to save event_id');",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{web_url}}/events?status=upcoming&pageSize=10&page=1",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"events"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "upcoming",
+									"description": "Filter by status: upcoming, live, finished"
+								},
+								{
+									"key": "league",
+									"value": "",
+									"description": "Filter by league name",
+									"disabled": true
+								},
+								{
+									"key": "limit",
+									"value": "50",
+									"description": "Maximum number of results",
+									"disabled": true
+								},
+								{
+									"key": "offset",
+									"value": "0",
+									"description": "Pagination offset",
+									"disabled": true
+								},
+								{
+									"key": "pageSize",
+									"value": "10"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "List upcoming events (status=upcoming) available for betting. Automatically saves the first event ID to environment variable for use in other requests."
+					},
+					"response": []
+				},
+				{
+					"name": "List Live Events",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{web_url}}/events?status=live&pageSize=10&page=1",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"events"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "live",
+									"description": "Filter by status: upcoming, live, finished"
+								},
+								{
+									"key": "league",
+									"value": "",
+									"description": "Filter by league name",
+									"disabled": true
+								},
+								{
+									"key": "offset",
+									"value": "0",
+									"description": "Pagination offset",
+									"disabled": true
+								},
+								{
+									"key": "limit",
+									"value": "10",
+									"disabled": true
+								},
+								{
+									"key": "pageSize",
+									"value": "10"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "List live events (status=live). Useful for monitoring matches that are currently in progress."
+					},
+					"response": []
+				},
+				{
+					"name": "List Finished Events",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{web_url}}/events?status=finished&pageSize=10&page=1",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"events"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "finished",
+									"description": "Filter by status: upcoming, live, finished"
+								},
+								{
+									"key": "league",
+									"value": "",
+									"description": "Filter by league name",
+									"disabled": true
+								},
+								{
+									"key": "limit",
+									"value": "50",
+									"description": "Maximum number of results",
+									"disabled": true
+								},
+								{
+									"key": "offset",
+									"value": "0",
+									"description": "Pagination offset",
+									"disabled": true
+								},
+								{
+									"key": "pageSize",
+									"value": "10"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "List finished events (status=finished). Useful for displaying historical results."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Results (Core Internal)",
+			"item": [
+				{
+					"name": "Submit Result (Fiscal)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"homeGoals\": 2,\n  \"awayGoals\": 1\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/results/{{event_id}}/result",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"results",
+								"{{event_id}}",
+								"result"
+							]
+						},
+						"description": "Submit final result for an event. **Requires fiscal role**. Login as fiscal first using 'Core Auth > Login as Fiscal'."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Criteria (Core Internal)",
+			"item": [
+				{
+					"name": "List Criteria",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{core_url}}/criteria",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria"
+							]
+						},
+						"description": "List all event approval criteria configured in Core (REQ7). Requires Core internal JWT (admin)."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Criterion",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Top Leagues Filter\",\n  \"type\": \"league\",\n  \"config\": {\n    \"allowedLeagues\": [\n      \"Premier League\",\n      \"La Liga\",\n      \"Serie A\",\n      \"Bundesliga\",\n      \"Ligue 1\",\n      \"Champions League\"\n    ],\n    \"mode\": \"whitelist\",\n    \"priority\": 1\n  },\n  \"enabled\": true\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/criteria",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria"
+							]
+						},
+						"description": "Create a new event approval criterion (REQ7). Example uses the league filter strategy to whitelist top European leagues."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Criterion (Numeric example)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Min Odds Home > 1.2\",\n  \"type\": \"numeric\",\n  \"config\": {\n    \"field\": \"homeOdds\",\n    \"operator\": \">\",\n    \"value\": 1.2\n  },\n  \"enabled\": true\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/criteria",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria"
+							]
+						},
+						"description": "Ejemplo de filtro numérico sobre homeOdds."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Criterion (String whitelist example)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Whitelist Premier/La Liga\",\n  \"type\": \"string_inclusion\",\n  \"config\": {\n    \"field\": \"league\",\n    \"mode\": \"whitelist\",\n    \"values\": [\"premier\", \"bundesliga\"]\n  },\n  \"enabled\": true\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/criteria",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria"
+							]
+						},
+						"description": "Ejemplo de filtro de inclusión de texto (ligas whitelist)."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Criterion (Odds range example)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Odds 1.1-4.0 Any\",\n  \"type\": \"odds\",\n  \"config\": {\n    \"minOdds\": 1.1,\n    \"maxOdds\": 4.0,\n    \"target\": \"any\"\n  },\n  \"enabled\": true\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/criteria",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria"
+							]
+						},
+						"description": "Ejemplo de filtro de rango de cuotas."
+					},
+					"response": []
+				},
+				{
+					"name": "Update Criterion",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"High Odds Risk Filter\",\n  \"config\": {\n    \"minOdds\": 1.2,\n    \"maxOdds\": 8.0,\n    \"target\": \"any\",\n    \"priority\": 2\n  },\n  \"enabled\": true\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/criteria/{{criterion_id}}",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria",
+								"{{criterion_id}}"
+							]
+						},
+						"description": "Update an existing criterion configuration. Set {{criterion_id}} from the List Criteria response."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Criterion",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{core_url}}/criteria/{{criterion_id}}",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria",
+								"{{criterion_id}}"
+							]
+						},
+						"description": "Delete an existing criterion by ID. Requires admin Core token."
+					},
+					"response": []
+				},
+				{
+					"name": "Evaluate Event Against Criteria",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"event\": {\n    \"eventId\": \"test-event-001\",\n    \"homeTeam\": \"Manchester City\",\n    \"awayTeam\": \"Liverpool\",\n    \"league\": \"Premier League\",\n    \"homeOdds\": 2.1,\n    \"drawOdds\": 3.4,\n    \"awayOdds\": 3.2,\n    \"status\": \"upcoming\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{core_url}}/criteria/evaluate",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"criteria",
+								"evaluate"
+							]
+						},
+						"description": "Manually evaluate a sample event against the currently active criteria using the Pipes and Filters engine (REQ7)."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Reports (Core Internal)",
+			"item": [
+				{
+					"name": "Generate Weekly Profitability Report (Manual)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{core_auth_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{core_url}}/reports/weekly",
+							"host": [
+								"{{core_url}}"
+							],
+							"path": [
+								"reports",
+								"weekly"
+							]
+						},
+						"description": "Manually trigger generation and publication of the weekly profitability report (REQ11). Requires Core internal JWT (admin)."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Bets",
+			"item": [
+				{
+					"name": "Get User Bets",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{web_url}}/bets",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"bets"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Place Bet",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"eventId\": \"{{event_id}}\",\n  \"betType\": \"home\",\n  \"amount\": 5000\n}"
+						},
+						"url": {
+							"raw": "{{web_url}}/bets",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"bets"
+							]
+						},
+						"description": "Queues a bet via RabbitMQ (Web publishes bet.place). Returns 202 with a requestId/betId. Check status with 'Get Bet Status'."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Bet Status",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{web_url}}/bets/status/{{bet_id}}",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"bets",
+								"status",
+								"{{bet_id}}"
+							]
+						},
+						"description": "Lookup bet status by the betId/requestId returned from 'Place Bet (Queued)'."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Payments",
+			"item": [
+				{
+					"name": "Add Funds",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userEmail\": \"{{email}}\",\n  \"amountCents\": 50000,\n  \"currency\": \"usd\",\n  \"stripeToken\": \"{{stripe_token}}\"\n}"
+						},
+						"url": {
+							"raw": "{{web_url}}/deposits",
+							"host": [
+								"{{web_url}}"
+							],
+							"path": [
+								"deposits"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Gateway",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{gateway_url}}/health",
+							"host": [
+								"{{gateway_url}}"
+							],
+							"path": [
+								"health"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "LSO Mock",
+			"item": [
+				{
+					"name": "Regenerate Weekly Events",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{lso_url}}/events/regenerate",
+							"host": [
+								"{{lso_url}}"
+							],
+							"path": [
+								"events",
+								"regenerate"
+							]
+						},
+						"description": "Trigger LSO Mock to regenerate and publish weekly events immediately (bypasses the Monday 00:00 scheduler)."
+					},
+					"response": []
+				},
+				{
+					"name": "List LSO Events",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{lso_url}}/events",
+							"host": [
+								"{{lso_url}}"
+							],
+							"path": [
+								"events"
+							]
+						},
+						"description": "List all events currently loaded in the LSO Mock catalog (directly from LSO, not from Core). Useful to inspect eventIds and start times."
+					},
+					"response": []
+				},
+				{
+					"name": "Manually Start LSO Event",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{lso_url}}/events/{{event_id}}/start",
+							"host": [
+								"{{lso_url}}"
+							],
+							"path": [
+								"events",
+								"{{event_id}}",
+								"start"
+							]
+						},
+						"description": "Force an LSO event to start immediately by setting its startTime to now and status to 'live' in the LSO Mock. Use an eventId from 'List LSO Events'."
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
